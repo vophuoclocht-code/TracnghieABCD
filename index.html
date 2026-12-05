@@ -76,6 +76,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;overflow:auto;font-si
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{border:1px solid var(--bd);background:var(--card);padding:7px 14px;border-radius:20px;cursor:pointer;font-weight:600;font-size:14px}
 .chip.on{background:var(--p);color:#fff;border-color:var(--p)}
+.xp{}body.noexp .xp{display:none}
 .tag{background:var(--soft);color:var(--p);padding:2px 10px;border-radius:12px;font-size:12px}
 .opt:disabled{cursor:default;color:inherit}
 @media(max-width:820px){
@@ -185,6 +186,17 @@ function renderHome(){
   const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)};
 }
 
+/* ---------- bật/tắt giải thích (áp dụng toàn trang) ---------- */
+let EXP=true;try{EXP=localStorage.getItem('qz_exp')!=='0'}catch(e){}
+const expChip=()=>`<button class="chip tgx on">Giải thích: ${EXP?'Bật':'Tắt'}</button>`;
+function setExp(v){EXP=v;try{localStorage.setItem('qz_exp',v?'1':'0')}catch(e){}
+ document.body.classList.toggle('noexp',!EXP);
+ document.querySelectorAll('.expt').forEach(x=>x.checked=EXP);
+ document.querySelectorAll('.tgx').forEach(x=>x.textContent='Giải thích: '+(EXP?'Bật':'Tắt'))}
+document.addEventListener('change',e=>{if(e.target.classList?.contains('expt'))setExp(e.target.checked)});
+document.addEventListener('click',e=>{if(e.target.closest('.tgx'))setExp(!EXP)});
+const expToggle=t=>`<label class="chk"><input type="checkbox" class="expt" ${EXP?'checked':''}> ${t}</label>`;
+
 /* ---------- dùng chung ---------- */
 const getPool=(b,chs,rv)=>b.qs.filter(q=>chs.includes(q.ch)&&(q.el==='YES'||(q.el==='REVIEW'&&rv)));
 const mkItem=(q,so,re)=>{let op=q.o.map((t,k)=>({t,k}));if(so)op=shuffle(op);return{q,op,cor:op.findIndex(x=>x.k===q.ans),sel:null,re:!!re}};
@@ -212,6 +224,7 @@ function setupPractice(){
  <div class="seg" style="margin:14px 0"><button data-m="part" class="${PS.mode==='part'?'on':''}">Theo phần</button><button data-m="all" class="${PS.mode==='all'?'on':''}">Toàn bộ</button></div>
  <h3>Chương</h3>${chapHTML(b,PS.chs)}
  <div style="margin:8px 0 14px"><label class="chk"><input type="checkbox" id="so" ${PS.so?'checked':''}> Xáo trộn thứ tự đáp án A-B-C-D</label>
+ ${expToggle('Hiện giải thích sau mmỗi câu'.replace('mm','m'))}
  ${c.rev?`<label class="chk"><input type="checkbox" id="rv" ${PS.rv?'checked':''}> Gồm ${c.rev} câu cần xác nhận (REVIEW)</label>`:''}</div>`;
  if(PS.mode==='part'){
   h+=`<div class="grid2"><label class="f">Số câu mỗi phần<input type="number" id="sz" min="5" value="${size}"></label>
@@ -225,7 +238,7 @@ function setupPractice(){
   <div class="row" style="margin-top:16px"><button class="btn" id="go" ${pool.length?'':'disabled'}>Bắt đầu ôn</button></div>`;
  }
  el.innerHTML=h+'</div>';
- el.onchange=e=>{const t=e.target;
+ el.onchange=e=>{const t=e.target;if(t.classList.contains('expt'))return;
   if(t.classList.contains('ch')){PS.chs=[...el.querySelectorAll('.ch:checked')].map(x=>x.value);PS.sel=null}
   else if(t.id==='sz'){PS.size=Math.max(5,+t.value||30);PS.sel=null}
   else if(t.id==='so')PS.so=t.checked;
@@ -252,13 +265,13 @@ function startPractice(qs,meta){
 }
 function renderPractice(){
  const r=run,it=r.queue[0],ans=it.sel!==null,ok=ans&&it.sel===it.cor,m=r.meta;
- let h=`<div class="card"><div class="qh"><span>${m.parts?`Phần ${m.idx+1}/${m.parts.length}`:'Ôn tập'} · ${esc(it.q.ch.replace(/_/g,' '))}</span>${it.re?'<span class="tag">Làm lại</span>':''}</div>
+ let h=`<div class="card"><div class="qh"><span>${m.parts?`Phần ${m.idx+1}/${m.parts.length}`:'Ôn tập'} · ${esc(it.q.ch.replace(/_/g,' '))}</span><span class="row" style="gap:8px">${it.re?'<span class="tag">Làm lại</span>':''}${expChip()}</span></div>
  <div class="bar"><i style="width:${r.mastered/r.total*100}%"></i></div>
  <div class="qh" style="margin:8px 0 0"><span>Vòng ${r.round} · Đã thuộc ${r.mastered}/${r.total}</span><span>Còn ${r.queue.length} · Sai ${r.wrong} lần</span></div>
  <div class="q">${esc(it.q.q)}</div>`;
  it.op.forEach((o,k)=>{let c='opt';if(ans){if(k===it.cor)c+=' ok';else if(k===it.sel)c+=' no'}
   h+=`<button class="${c}" data-k="${k}" ${ans?'disabled':''}><span class="l">${L[k]}</span><span>${esc(o.t)}</span></button>`});
- if(ans)h+=`<div class="exp"><b>${ok?ic('check')+' Chính xác!':ic('x')+' Chưa đúng — đáp án đúng là '+L[it.cor]+'. Câu này sẽ quay lại ở cuối lượt.'}</b>${it.q.exp?'<br>'+esc(it.q.exp):''}</div>`;
+ if(ans)h+=`<div class="exp"><b>${ok?ic('check')+' Chính xác!':ic('x')+' Chưa đúng — đáp án đúng là '+L[it.cor]+'. Câu này sẽ quay lại ở cuối lượt.'}</b>${it.q.exp?'<span class="xp"><br>'+esc(it.q.exp)+'</span>':''}</div>`;
  h+=`<div class="nav"><button class="btn sec" id="end">Kết thúc ôn tập</button><button class="btn" id="nx" ${ans?'':'disabled'}>${ok&&r.queue.length===1?'Hoàn thành vòng':'Tiếp'} ${ic('next')}</button></div></div>`;
  $('#v-run').innerHTML=h;
 }
@@ -292,7 +305,7 @@ function endPractice(){
  if(w.length)h+=`<button class="btn sec" id="a-wrong">Ôn riêng ${w.length} câu sai</button>`;
  h+=`<button class="btn sec" id="a-pick">${P?'Chọn phần khác':'Về cài đặt'}</button></div></div>`;
  if(w.length){h+=`<div class="card"><h3>Các câu đã từng sai</h3>`;
-  w.forEach((q,i)=>{h+=`<div style="padding:12px 0;border-top:1px solid var(--bd)"><b>${i+1}.</b> ${esc(q.q)}<div class="opt ok" style="margin:8px 0;cursor:default"><span class="l">${ic('check')}</span><span>${esc(q.o[q.ans])}</span></div>${q.exp?`<div class="exp">${esc(q.exp)}</div>`:''}</div>`});h+='</div>'}
+  w.forEach((q,i)=>{h+=`<div style="padding:12px 0;border-top:1px solid var(--bd)"><b>${i+1}.</b> ${esc(q.q)}<div class="opt ok" style="margin:8px 0;cursor:default"><span class="l">${ic('check')}</span><span>${esc(q.o[q.ans])}</span></div>${q.exp?`<div class="exp xp">${esc(q.exp)}</div>`:''}</div>`});h+='</div>'}
  const v=$('#v-run');v.innerHTML=h;scrollTo(0,0);
  const on=(id,f)=>{const b=v.querySelector('#'+id);if(b)b.onclick=f};
  on('a-next',()=>launchPart(P,m.idx+1,m.key,m.so));
@@ -316,6 +329,7 @@ function setupExam(){
  <div class="chips">${[15,30,45,60,90].map(m=>`<button class="chip" data-t="${m}">${m} phút</button>`).join('')}<button class="chip" data-t="0">Không giới hạn</button></div>
  <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px">Hoặc tự nhập<input type="number" id="t" min="1" value="${Math.max(5,Math.ceil(n0*0.75))}" style="width:90px"> phút</label>
  <div style="margin:12px 0"><label class="chk"><input type="checkbox" id="so" checked> Xáo trộn thứ tự đáp án A-B-C-D</label>
+ ${expToggle('Hiện giải thích khi xem lại kết quả')}
  <label class="chk"><input type="checkbox" id="dd" checked> Mỗi nhóm kiến thức tối đa 1 câu (tránh trùng ý)</label>
  ${c.rev?`<label class="chk"><input type="checkbox" id="rv"> Gồm ${c.rev} câu cần xác nhận (REVIEW)</label>`:''}</div>
  <button class="btn" id="go">Bắt đầu thi</button></div>`;
@@ -381,12 +395,12 @@ function finishExam(){
  let h=`<div class="card score"><div class="mut">Kết quả bài thi</div><div class="n">${sc}/10</div>
  <p><b>${ok}</b> đúng · <b>${n-ok-blank}</b> sai · <b>${blank}</b> bỏ trống · ${Math.floor(sec/60)} phút ${sec%60} giây</p>
  <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="again">Thi lại</button>
- ${ok<n?'<button class="btn sec" id="wrong">Ôn các câu sai</button>':''}<button class="btn sec" id="home">Về trang chủ</button></div></div><div class="card"><h3>Xem lại chi tiết</h3>`;
+ ${ok<n?'<button class="btn sec" id="wrong">Ôn các câu sai</button>':''}<button class="btn sec" id="home">Về trang chủ</button></div></div><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Xem lại chi tiết</h3>${expChip()}</div>`;
  r.items.forEach((x,i)=>{const good=x.sel===x.cor;
   h+=`<div style="padding:12px 0;border-top:1px solid var(--bd)"><b style="color:var(${good?'--ok':'--no'})">${ic(good?'check':'x')} Câu ${i+1}.</b> ${esc(x.q.q)}`;
   x.op.forEach((o,k)=>{const c=k===x.cor?'ok':(k===x.sel?'no':'');h+=`<div class="opt ${c}" style="margin:6px 0;cursor:default"><span class="l">${L[k]}</span><span>${esc(o.t)}</span></div>`});
   if(x.sel===null)h+=`<div class="mut">Bạn chưa chọn đáp án.</div>`;
-  if(x.q.exp)h+=`<div class="exp">${esc(x.q.exp)}</div>`;h+='</div>'});
+  if(x.q.exp)h+=`<div class="exp xp">${esc(x.q.exp)}</div>`;h+='</div>'});
  $('#v-run').innerHTML=h+'</div>';scrollTo(0,0);
  $('#again').onclick=()=>{run=null;show('exam')};
  $('#home').onclick=()=>{run=null;show('home')};
@@ -413,61 +427,103 @@ const ROWS=[
 ['Q003','CH2_TEN_CHUONG_2','VG_Q003','MAIN','Câu hỏi thứ ba, thuộc chương khác?','Phương án A','Phương án B (đúng)','Phương án C','Phương án D','B','Giải thích ngắn gọn vì sao B đúng.','TAI_LIEU_2','TU_NGUON','YES'],
 ['Q004','CH2_TEN_CHUONG_2','VG_Q004','SOURCE_ADD','Câu hỏi còn mơ hồ, cần giáo viên xác nhận?','Phương án A','Phương án B','Phương án C','Phương án D (đúng)','D','Nêu rõ điểm còn chưa chắc chắn để giáo viên kiểm tra.','TAI_LIEU_2;NGUON_NGOAI','DOI_CHIEU','REVIEW']];
 const TPL=NOTE.join('\n')+'\n'+[COLS,...ROWS].map(r=>r.join('\t')).join('\n')+'\n';
-function buildPrompt(name,n,lv){
-return `Bạn là chuyên gia soạn đề trắc nghiệm. Hãy đọc kỹ tài liệu tôi gửi và tạo ngân hàng câu hỏi trắc nghiệm ABCD.
-
-THÔNG TIN
-- Tên bộ câu hỏi: ${name||'[điền tên môn/bài]'}
-- Số câu: khoảng ${n||'[điền số câu]'}
-- Mức độ: ${lv}
-
-BỐ CỤC BẮT BUỘC (chỉ lấy BỐ CỤC từ file mẫu đính kèm, TUYỆT ĐỐI không lấy nội dung của file mẫu)
+const FORMAT=`BỐ CỤC BẮT BUỘC (chỉ lấy BỐ CỤC từ file mẫu đính kèm, TUYỆT ĐỐI không lấy nội dung của file mẫu)
 1. Văn bản thuần UTF-8, mỗi dòng một câu hỏi, các cột ngăn cách bằng ĐÚNG MỘT ký tự TAB. Không dùng bảng Markdown, không bao ô bằng dấu ngoặc kép.
 2. Phần đầu là các dòng chú thích bắt đầu bằng "#" (tên bộ, định dạng, số câu, danh sách chương, mô tả các trường) theo đúng kiểu file mẫu.
 3. Tiếp theo là DÒNG TIÊU ĐỀ đúng 14 cột, đúng thứ tự và chính tả:
 ${COLS.join('<TAB>')}
-4. Sau đó, mỗi câu hỏi một dòng, đúng 14 cột.
-
-QUY TẮC TỪNG CỘT
+4. Sau đó, mỗi câu hỏi một dòng, đúng 14 cột (ô nào không có dữ liệu thì để trống nhưng vẫn giữ đủ TAB).`;
+const colRules=(exp,conv)=>`QUY TẮC TỪNG CỘT
 - id: Q001, Q002... tăng dần, không trùng.
-- chapter: CH1_TEN, CH2_TEN... viết hoa, không dấu, dùng gạch dưới; chia theo chương/phần của tài liệu.
-- variant_group: tên nhóm kiến thức viết hoa không dấu. Các câu cùng một ý kiến thức dùng chung nhóm; câu độc lập thì đặt VG_Qxxx.
-- variant_type: MAIN (câu chính) | ALT (hỏi lại cùng kiến thức theo cách khác) | SOURCE_ADD (bổ sung từ nguồn khác).
-- question, A, B, C, D: nội dung đầy đủ, không chứa ký tự TAB hay xuống dòng; không ghi sẵn "A.", "B." ở đầu phương án.
+- chapter: CH1_TEN, CH2_TEN... viết hoa, không dấu, dùng gạch dưới; ${conv?'theo chương/phần của file gốc (không có thì dùng CH1_CHUNG)':'chia theo chương/phần của tài liệu'}.
+- variant_group: tên nhóm kiến thức viết hoa không dấu. ${conv?'Mỗi câu một nhóm VG_Qxxx; chỉ cho chung nhóm các câu trùng hoặc gần giống nhau trong file gốc.':'Các câu cùng một ý kiến thức dùng chung nhóm; câu độc lập thì đặt VG_Qxxx.'}
+- variant_type: ${conv?'MAIN cho mọi câu.':'MAIN (câu chính) | ALT (hỏi lại cùng kiến thức theo cách khác) | SOURCE_ADD (bổ sung từ nguồn khác).'}
+- question, A, B, C, D: không chứa ký tự TAB hay xuống dòng; KHÔNG ghi sẵn nhãn "A.", "B)", "Câu 1:" ở đầu.
 - answer: đúng một chữ A, B, C hoặc D.
-- explanation: 1-2 câu nêu căn cứ từ tài liệu.
-- source: tên tài liệu/mục/trang; nhiều nguồn ngăn cách bằng dấu ;
-- status: TU_NGUON (có trong tài liệu) | DOI_CHIEU (đã đối chiếu thêm nguồn ngoài).
-- quiz_eligible: YES (chắc chắn đúng, rõ ràng) | REVIEW (còn mơ hồ, cần giáo viên xác nhận) | NO (không dùng).
+- explanation: ${exp?(conv?'giữ nguyên giải thích của file gốc nếu có; nếu không có thì viết 1-2 câu ngắn nêu lý do đáp án đúng (chỉ khi chắc chắn), không chắc thì để trống.':'1-2 câu nêu căn cứ từ tài liệu.'):'ĐỂ TRỐNG (vẫn giữ đủ cột và đủ TAB).'}
+- source: ${conv?'tên file gốc kèm số câu gốc, ví dụ "TenFile - Cau 12"':'tên tài liệu/mục/trang; nhiều nguồn ngăn cách bằng dấu ;'}
+- status: TU_NGUON (có trong tài liệu/file gốc) | DOI_CHIEU (đã đối chiếu thêm nguồn ngoài).
+- quiz_eligible: YES (chắc chắn đúng, rõ ràng) | REVIEW (còn mơ hồ, cần xác nhận) | NO (không dùng).`;
+const OUTPUT=`ĐẦU RA
+- Chỉ một khối code duy nhất chứa toàn bộ nội dung file, không giải thích phía trước.
+- Nếu quá dài, dừng ở cuối một dòng trọn vẹn và chờ tôi nhắn "tiếp tục" (khi tiếp tục: id nối tiếp, không lặp lại phần chú thích và dòng tiêu đề).
+- Nếu không thể xuất ký tự TAB, hãy dùng ký tự | để ngăn cách các cột (tôi vẫn nạp được).`;
+const LEVELS=['Hỗn hợp: nhận biết, thông hiểu, vận dụng','Dễ: nhận biết','Trung bình: thông hiểu','Khó: vận dụng, tình huống'];
+function buildPrompt(o){
+ const name=o.name||'[điền tên môn/bài]';
+ if(o.mode==='conv')return `Bạn là chuyên gia chuẩn hóa dữ liệu trắc nghiệm. Tôi gửi file câu hỏi trắc nghiệm ABCD có sẵn (Word/PDF/văn bản/ảnh) cùng một file mẫu. Hãy CHUYỂN ĐỔI toàn bộ câu hỏi sang đúng bố cục file mẫu.
+
+THÔNG TIN
+- Tên bộ câu hỏi: ${name}
+- Số câu: giữ nguyên TOÀN BỘ câu trong file gốc (không bỏ, không thêm, không gộp).
+- Giải thích: ${o.exp?'có (giữ của file gốc, thiếu thì bổ sung ngắn gọn nếu chắc chắn)':'không cần, để trống cột explanation'}
+
+${FORMAT}
+
+NGUYÊN TẮC CHUYỂN ĐỔI
+- Giữ NGUYÊN VĂN câu hỏi và 4 phương án; chỉ bỏ nhãn đầu dòng (A., B), Câu 1:...) và sửa lỗi định dạng rõ ràng. Không viết lại, không rút gọn, không tự thêm ý.
+- Giữ đúng thứ tự câu của file gốc; id Q001, Q002... theo thứ tự đó.
+- Xác định đáp án đúng theo file gốc: bảng đáp án cuối bài, chữ in đậm/gạch chân/tô màu/dấu *, hoặc ký hiệu khác. Có đáp án rõ ràng thì quiz_eligible = YES.
+- Nếu file gốc KHÔNG có đáp án hoặc không xác định chắc chắn: tự xác định đáp án đúng bằng kiến thức, đặt quiz_eligible = REVIEW và ghi "Đáp án do AI suy luận, cần xác nhận" vào explanation.
+- Câu thiếu phương án, có nhiều đáp án đúng hoặc không đọc rõ: vẫn giữ trong file, đặt quiz_eligible = NO và ghi lý do vào explanation.
+- Câu không phải dạng ABCD (đúng/sai, điền khuyết, tự luận): không đưa vào file, chỉ liệt kê số thứ tự trong phần báo cáo.
+
+${colRules(o.exp,true)}
+
+TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; số dòng khớp số câu gốc (trừ câu không phải ABCD); không có TAB thừa trong nội dung.
+
+${OUTPUT}
+- Ngay dưới khối code, ghi báo cáo ngắn: số câu gốc, số câu đã chuyển, số câu YES / REVIEW / NO, số thứ tự các câu bị bỏ qua (nếu có).`;
+ const auto=o.n==='auto',N=o.n==='custom'?(o.custom||'[điền số câu]'):o.n;
+ return `Bạn là chuyên gia soạn đề trắc nghiệm. Hãy đọc kỹ tài liệu tôi gửi và tạo ngân hàng câu hỏi trắc nghiệm ABCD.
+
+THÔNG TIN
+- Tên bộ câu hỏi: ${name}
+- Số câu: ${auto?'TỰ QUYẾT ĐỊNH theo khối lượng nội dung học phần: khoảng 3-5 câu cho mỗi mục kiến thức chính (khái niệm, chức năng, nguyên tắc, quy trình, so sánh...), phải phủ hết tài liệu, không bỏ sót mục nào; ghi số câu cuối cùng ở dòng thống kê.':`đúng ${N} câu, phân bổ theo độ dài và mức quan trọng của từng chương.`}
+- Mức độ: ${LEVELS[o.lv]}
+- Giải thích: ${o.exp?'có, cho từng câu':'không cần, để trống cột explanation'}
+
+${FORMAT}
+
+${colRules(o.exp,false)}
 
 CHẤT LƯỢNG CÂU HỎI
-- Chỉ dùng thông tin có trong tài liệu, không bịa. Nếu không chắc chắn: đặt REVIEW và nói rõ điểm chưa chắc trong explanation.
+- Chỉ dùng thông tin có trong tài liệu, không bịa. Nếu không chắc chắn: đặt REVIEW${o.exp?' và nói rõ điểm chưa chắc trong explanation':''}.
 - Mỗi câu chỉ có MỘT đáp án đúng. Ba phương án sai phải hợp lý, cùng chủ đề, độ dài và văn phong gần bằng đáp án đúng; không để đáp án đúng luôn dài nhất.
 - Tránh "tất cả các đáp án trên", "không đáp án nào đúng" và lạm dụng từ tuyệt đối (chỉ, luôn, không bao giờ) để làm lộ phương án sai.
 - Phân bố đáp án đúng A/B/C/D đều nhau (mỗi chữ khoảng 25%), không theo quy luật.
 - Phủ đều các chương, không lặp ý, đa dạng dạng câu (khái niệm, chức năng, nguyên tắc, so sánh, tình huống).
 
-TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; số câu đúng yêu cầu; không có TAB thừa trong nội dung; đáp án phân bố cân bằng.
+TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; ${auto?'đã phủ hết các mục của tài liệu':'số câu đúng yêu cầu'}; không có TAB thừa trong nội dung; đáp án phân bố cân bằng.
 
-ĐẦU RA
-- Chỉ một khối code duy nhất chứa toàn bộ nội dung file, không giải thích phía trước.
-- Ngay dưới khối code, ghi một dòng thống kê: tổng số câu, số câu theo chương, số đáp án A/B/C/D.
-- Nếu quá dài, dừng ở cuối một dòng trọn vẹn và chờ tôi nhắn "tiếp tục" (khi tiếp tục, không lặp lại phần tiêu đề).
-- Nếu không thể xuất ký tự TAB, hãy dùng ký tự | để ngăn cách các cột (tôi vẫn nạp được).`;}
+${OUTPUT}
+- Ngay dưới khối code, ghi một dòng thống kê: tổng số câu, số câu theo chương, số đáp án A/B/C/D.`;
+}
+let GS={mode:'gen',name:'',n:'auto',custom:100,lv:0,exp:true};
 function renderGuide(){
- const el=$('#v-guide');
+ const el=$('#v-guide'),cv=GS.mode==='conv',inp='padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)';
  el.innerHTML=`<div class="card"><h2>${ic('file')} File mẫu cho AI</h2>
- <p class="mut">Cách làm: (1) tải file mẫu, (2) gửi file mẫu + tài liệu mới + câu lệnh bên dưới cho AI, (3) lưu kết quả thành file .txt rồi nạp ở mục Ngân hàng.</p>
+ <p class="mut">Cách làm: (1) tải file mẫu, (2) gửi file mẫu + tài liệu (hoặc file trắc nghiệm có sẵn) + câu lệnh bên dưới cho AI, (3) lưu kết quả thành file .txt rồi nạp ở mục Ngân hàng.</p>
  <div class="row" style="margin:14px 0"><button class="btn" id="dl">${ic('download')} Tải file mẫu (.txt)</button></div>
  <h3>Cấu trúc file mẫu</h3><pre>${esc(TPL.replace(/\t/g,'  ⇥  '))}</pre>
  <p class="mut" style="margin-top:8px">Cột bắt buộc để nạp: <b>question, A, B, C, D, answer</b>. Các cột còn lại tùy chọn; không có thì trang tự điền mặc định. Dấu ⇥ là ký tự TAB.</p></div>
  <div class="card"><h3>Câu lệnh gửi AI</h3>
- <div class="grid2"><label class="f">Tên bộ câu hỏi<input id="pn" placeholder="Ví dụ: Tâm lý học đại cương" style="padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)"></label>
- <label class="f">Số câu<input type="number" id="pc" min="5" value="100"></label></div>
- <label class="f" style="margin:10px 0">Mức độ<select id="pl"><option>Hỗn hợp: nhận biết, thông hiểu, vận dụng</option><option>Dễ: nhận biết</option><option>Trung bình: thông hiểu</option><option>Khó: vận dụng, tình huống</option></select></label>
+ <div class="seg" style="margin-bottom:14px"><button data-gm="gen" class="${cv?'':'on'}">Tạo từ tài liệu học</button><button data-gm="conv" class="${cv?'on':''}">Chuyển file trắc nghiệm có sẵn</button></div>
+ <p class="mut" style="margin-bottom:12px">${cv?'Dùng khi bạn đã có file câu hỏi ABCD (kèm đáp án) và chỉ cần AI sắp lại đúng kiểu file mẫu, giữ nguyên nội dung.':'Dùng khi bạn có giáo trình/slide/tài liệu và muốn AI soạn câu hỏi trắc nghiệm.'}</p>
+ <div class="grid2"><label class="f">Tên bộ câu hỏi<input id="pn" value="${esc(GS.name)}" placeholder="Ví dụ: Tâm lý học đại cương" style="${inp}"></label>
+ ${cv?'':`<label class="f">Số câu<select id="pc"><option value="auto">Tự động theo nội dung học phần</option>${[30,50,100,150,200].map(x=>`<option value="${x}">${x} câu</option>`).join('')}<option value="custom">Tự nhập số khác…</option></select></label>`}</div>
+ ${!cv&&GS.n==='custom'?`<label class="f" style="margin-top:10px;max-width:200px">Nhập số câu<input type="number" id="pcc" min="5" value="${GS.custom}" style="${inp}"></label>`:''}
+ ${cv?'':`<label class="f" style="margin-top:10px">Mức độ<select id="pl">${LEVELS.map((l,i)=>`<option value="${i}">${l}</option>`).join('')}</select></label>`}
+ <label class="chk" style="margin:10px 0"><input type="checkbox" id="pe" ${GS.exp?'checked':''}> Có giải thích cho từng câu (tắt nếu bài không cần)</label>
  <pre id="pp"></pre><div class="row" style="margin-top:10px"><button class="btn" id="cp">${ic('copy')} Chép câu lệnh</button></div></div>`;
- const up=()=>$('#pp').textContent=buildPrompt($('#pn').value.trim(),$('#pc').value,$('#pl').value);
- ['pn','pc','pl'].forEach(i=>$('#'+i).oninput=up);up();
+ if(!cv){$('#pc').value=GS.n;$('#pl').value=GS.lv}
+ const up=()=>$('#pp').textContent=buildPrompt(GS);
+ el.onclick=e=>{const m=e.target.closest('[data-gm]');if(m){GS.mode=m.dataset.gm;renderGuide()}};
+ $('#pn').oninput=e=>{GS.name=e.target.value.trim();up()};
+ $('#pe').onchange=e=>{GS.exp=e.target.checked;up()};
+ if(!cv){$('#pc').onchange=e=>{GS.n=e.target.value;renderGuide()};$('#pl').onchange=e=>{GS.lv=+e.target.value;up()};
+  const c=$('#pcc');if(c)c.oninput=e=>{GS.custom=Math.max(1,+e.target.value||1);up()}}
+ up();
  $('#dl').onclick=()=>{const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF'+TPL],{type:'text/plain;charset=utf-8'}));
   a.download='NGAN_HANG_TRAC_NGHIEM_MAU.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
@@ -475,7 +531,7 @@ function renderGuide(){
 }
 
 function renderAll(){renderHome();setupPractice();setupExam();renderGuide();if(curView!=='run')show(curView)}
-load();renderAll();show('home');
+load();document.body.classList.toggle('noexp',!EXP);renderAll();show('home');
 </script>
 </body>
 </html>
