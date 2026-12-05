@@ -65,6 +65,19 @@ select,input[type=number]{padding:10px;border:1px solid var(--bd);border-radius:
 pre{background:var(--soft);padding:12px;border-radius:10px;overflow:auto;font-size:13px;white-space:pre-wrap;max-height:260px}
 .hide{display:none!important}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1e1b4b;color:#fff;padding:10px 18px;border-radius:20px;z-index:9;font-size:14px}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-weight:600;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--card);color:var(--p);box-shadow:0 1px 4px rgba(67,56,202,.18)}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.pt{position:relative;border:2px solid var(--bd);background:var(--card);border-radius:14px;padding:10px 12px;text-align:left;cursor:pointer}
+.pt b{display:block}.pt span{font-size:12px;color:var(--mut)}
+.pt.on{border-color:var(--p2);background:var(--soft)}
+.pt .i{position:absolute;right:8px;top:8px;width:18px;height:18px;color:var(--ok)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);background:var(--card);padding:7px 14px;border-radius:20px;cursor:pointer;font-weight:600;font-size:14px}
+.chip.on{background:var(--p);color:#fff;border-color:var(--p)}
+.tag{background:var(--soft);color:var(--p);padding:2px 10px;border-radius:12px;font-size:12px}
+.opt:disabled{cursor:default;color:inherit}
 @media(max-width:820px){
  .app{grid-template-columns:1fr}
  nav{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));z-index:5;gap:2px;border-right:0;border-top:1px solid var(--bd);box-shadow:0 -4px 16px rgba(67,56,202,.07)}
@@ -113,7 +126,7 @@ function parse(text,name){
  text=text.replace(/^\uFEFF/,'');
  const lines=text.split(/\r?\n/).filter(l=>l.trim()&&!l.trim().startsWith('#'));
  if(lines.length<2)throw new Error('File không có dữ liệu.');
- const d=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';
+ const d=['\t','|',';',','].find(x=>lines[0].split(x).length>=6)||'\t';
  const h=lines[0].split(d).map(s=>s.trim().toLowerCase());
  const ix=k=>h.indexOf(k);
  for(const k of ['question','a','b','c','d','answer'])if(ix(k)<0)throw new Error('Thiếu cột bắt buộc: '+k);
@@ -172,138 +185,296 @@ function renderHome(){
   const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)};
 }
 
-function setup(mode){
- const el=$('#v-'+mode),b=cur();
- if(!b){el.innerHTML=`<div class="card"><h2>${ic(mode==='exam'?'timer':'book')} ${mode==='exam'?'Thi':'Ôn tập'}</h2><p class="mut">Hãy nạp file câu hỏi ở mục Ngân hàng trước.</p><button class="btn" style="margin-top:12px" onclick="show('home')">Đến Ngân hàng</button></div>`;return}
- const ex=mode==='exam',c=cnt(b),chs=chapters(b);
- el.innerHTML=`<div class="card"><h2>${ic(ex?'timer':'book')} ${ex?'Phần thi':'Ôn tập ABCD'}</h2>
- <p class="mut">${esc(b.name)} — ${ex?'chọn đáp án tự do, nộp bài mới biết kết quả; có tính giờ.':'chọn đáp án là biết đúng sai và xem giải thích ngay.'}</p>
- <div style="margin:14px 0"><h3>Chương</h3>${chs.map(c=>`<label class="chk"><input type="checkbox" class="ch" value="${esc(c)}" checked> ${esc(c.replace(/_/g,' '))} (${b.qs.filter(q=>q.ch===c).length})</label>`).join('')}</div>
- <div class="grid2">
-  <label class="f">Số câu<input type="number" id="n" min="1" value="${ex?Math.min(30,c.yes):c.yes}"></label>
-  ${ex?`<label class="f">Thời gian (phút)<input type="number" id="t" min="1" value="${Math.max(5,Math.ceil(Math.min(30,c.yes)*0.75))}"></label>`:`<label class="f">Thứ tự<select id="ord"><option value="s">Xáo trộn</option><option value="o">Theo file</option></select></label>`}
- </div>
- <div style="margin:10px 0">
-  <label class="chk"><input type="checkbox" id="so" checked> Xáo trộn thứ tự đáp án A-B-C-D</label>
-  ${ex?`<label class="chk"><input type="checkbox" id="dd" checked> Mỗi nhóm kiến thức tối đa 1 câu (tránh trùng ý)</label>`:''}
-  ${c.rev?`<label class="chk"><input type="checkbox" id="rv"> Gồm ${c.rev} câu cần xác nhận (REVIEW)</label>`:''}
- </div>
- <button class="btn" id="go">${ex?'Bắt đầu thi':'Bắt đầu ôn'}</button></div>`;
- $('#go').onclick=()=>{
-  const sel=[...el.querySelectorAll('.ch:checked')].map(x=>x.value);
-  let p=b.qs.filter(q=>sel.includes(q.ch)&&(q.el==='YES'||(q.el==='REVIEW'&&$('#rv')?.checked)));
-  if(!p.length)return toast('Không có câu hỏi phù hợp');
-  start(mode,p,{n:+$('#n').value||p.length,min:+$('#t')?.value||0,ord:$('#ord')?.value||'s',so:$('#so').checked,dd:$('#dd')?.checked});
+/* ---------- dùng chung ---------- */
+const getPool=(b,chs,rv)=>b.qs.filter(q=>chs.includes(q.ch)&&(q.el==='YES'||(q.el==='REVIEW'&&rv)));
+const mkItem=(q,so,re)=>{let op=q.o.map((t,k)=>({t,k}));if(so)op=shuffle(op);return{q,op,cor:op.findIndex(x=>x.k===q.ans),sel:null,re:!!re}};
+const readProg=()=>{try{return JSON.parse(localStorage.getItem('qz_prog')||'{}')}catch(e){return{}}};
+const writeProg=p=>{try{localStorage.setItem('qz_prog',JSON.stringify(p))}catch(e){}};
+const setProg=(k,i)=>{const p=readProg();p[k]=[...new Set([...(p[k]||[]),i])];writeProg(p)};
+const clrProg=k=>{const p=readProg();delete p[k];writeProg(p)};
+const noBank=(el,t,n)=>{el.innerHTML=`<div class="card"><h2>${ic(n)} ${t}</h2><p class="mut">Hãy nạp file câu hỏi ở mục Ngân hàng trước.</p><button class="btn" style="margin-top:12px" onclick="show('home')">Đến Ngân hàng</button></div>`};
+const chapHTML=(b,sel)=>chapters(b).map(c=>`<label class="chk"><input type="checkbox" class="ch" value="${esc(c)}" ${sel.includes(c)?'checked':''}> ${esc(c.replace(/_/g,' '))} (${b.qs.filter(q=>q.ch===c).length})</label>`).join('');
+const qmap=(r,cls)=>r.items.map((x,i)=>{let c=i===r.i?'cur':'';if(x.sel!==null)c+=' an';return`<button class="${c}" data-j="${i}">${i+1}</button>`}).join('');
+
+/* ---------- ÔN TẬP: thiết lập (theo phần / toàn bộ) ---------- */
+let PS={bank:null,mode:'part',size:30,sel:null,chs:[],rv:false,so:true,n:0,ord:'s'};
+function setupPractice(){
+ const el=$('#v-practice'),b=cur();
+ if(!b)return noBank(el,'Ôn tập','book');
+ if(PS.bank!==b.name)PS={...PS,bank:b.name,chs:chapters(b),sel:null,rv:false,n:0};
+ const c=cnt(b),pool=getPool(b,PS.chs,PS.rv);
+ const size=Math.max(5,PS.size|0),np=Math.ceil(pool.length/size);
+ const key=[b.name,size,PS.chs.join(','),PS.rv].join('|');
+ const done=(readProg()[key]||[]).filter(i=>i<np);
+ if(PS.sel===null||PS.sel>=np){const f=[...Array(np).keys()].find(i=>!done.includes(i));PS.sel=f===undefined?0:f}
+ let h=`<div class="card"><h2>${ic('book')} Ôn tập ABCD</h2>
+ <p class="mut">Chọn đáp án là biết ngay: ô xanh là đúng, ô đỏ là sai. Câu sai được đưa xuống cuối và lặp lại; hết một vòng sẽ tự mở vòng mới. Ôn tập chỉ dừng khi bạn bấm Kết thúc.</p>
+ <div class="seg" style="margin:14px 0"><button data-m="part" class="${PS.mode==='part'?'on':''}">Theo phần</button><button data-m="all" class="${PS.mode==='all'?'on':''}">Toàn bộ</button></div>
+ <h3>Chương</h3>${chapHTML(b,PS.chs)}
+ <div style="margin:8px 0 14px"><label class="chk"><input type="checkbox" id="so" ${PS.so?'checked':''}> Xáo trộn thứ tự đáp án A-B-C-D</label>
+ ${c.rev?`<label class="chk"><input type="checkbox" id="rv" ${PS.rv?'checked':''}> Gồm ${c.rev} câu cần xác nhận (REVIEW)</label>`:''}</div>`;
+ if(PS.mode==='part'){
+  h+=`<div class="grid2"><label class="f">Số câu mỗi phần<input type="number" id="sz" min="5" value="${size}"></label>
+  <div class="mut" style="align-self:end">${pool.length} câu → ${np} phần · đã xong ${done.length}/${np}</div></div>
+  <h3 style="margin-top:16px">Chọn phần</h3><div class="parts">`+
+  Array.from({length:np},(_,i)=>`<button class="pt ${i===PS.sel?'on':''} ${done.includes(i)?'dn':''}" data-p="${i}"><b>Phần ${i+1}</b><span>Câu ${i*size+1}–${Math.min(pool.length,(i+1)*size)}</span>${done.includes(i)?ic('check'):''}</button>`).join('')+
+  `</div><div class="row" style="margin-top:16px"><button class="btn" id="go" ${np?'':'disabled'}>Bắt đầu Phần ${PS.sel+1}</button><button class="btn sec" id="rs">Xóa tiến độ</button></div>`;
+ }else{
+  h+=`<div class="grid2"><label class="f">Số câu<input type="number" id="n" min="1" value="${Math.min(PS.n||pool.length,pool.length)||1}"></label>
+  <label class="f">Thứ tự<select id="ord"><option value="s" ${PS.ord==='s'?'selected':''}>Xáo trộn</option><option value="o" ${PS.ord==='o'?'selected':''}>Theo file</option></select></label></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="go" ${pool.length?'':'disabled'}>Bắt đầu ôn</button></div>`;
+ }
+ el.innerHTML=h+'</div>';
+ el.onchange=e=>{const t=e.target;
+  if(t.classList.contains('ch')){PS.chs=[...el.querySelectorAll('.ch:checked')].map(x=>x.value);PS.sel=null}
+  else if(t.id==='sz'){PS.size=Math.max(5,+t.value||30);PS.sel=null}
+  else if(t.id==='so')PS.so=t.checked;
+  else if(t.id==='rv'){PS.rv=t.checked;PS.sel=null}
+  else if(t.id==='n')PS.n=+t.value;
+  else if(t.id==='ord')PS.ord=t.value;
+  setupPractice()};
+ el.onclick=e=>{
+  const m=e.target.closest('[data-m]');if(m){PS.mode=m.dataset.m;setupPractice();return}
+  const p=e.target.closest('[data-p]');if(p){PS.sel=+p.dataset.p;setupPractice();return}
+  if(e.target.closest('#rs')){if(confirm('Xóa dấu hoàn thành của các phần?')){clrProg(key);setupPractice()}return}
+  if(e.target.closest('#go')){
+   if(PS.mode==='part'){const parts=Array.from({length:np},(_,i)=>pool.slice(i*size,(i+1)*size));launchPart(parts,PS.sel,key,PS.so)}
+   else{let q=PS.ord==='s'?shuffle(pool):pool;q=q.slice(0,Math.max(1,+$('#n').value||q.length));startPractice(q,{so:PS.so,qs:q})}
+  }};
+}
+function launchPart(parts,idx,key,so){PS.sel=idx;startPractice(parts[idx],{so,parts,idx,key,qs:parts[idx]})}
+
+/* ---------- ÔN TẬP: vòng lặp câu sai xuống cuối ---------- */
+function startPractice(qs,meta){
+ const q=shuffle(qs);
+ run={mode:'practice',queue:q.map(x=>mkItem(x,meta.so)),total:q.length,round:1,rounds:0,mastered:0,firstOk:0,wrong:0,wrongQs:new Map(),meta,done:false,t0:Date.now()};
+ stopTimer();show('run');renderPractice();
+}
+function renderPractice(){
+ const r=run,it=r.queue[0],ans=it.sel!==null,ok=ans&&it.sel===it.cor,m=r.meta;
+ let h=`<div class="card"><div class="qh"><span>${m.parts?`Phần ${m.idx+1}/${m.parts.length}`:'Ôn tập'} · ${esc(it.q.ch.replace(/_/g,' '))}</span>${it.re?'<span class="tag">Làm lại</span>':''}</div>
+ <div class="bar"><i style="width:${r.mastered/r.total*100}%"></i></div>
+ <div class="qh" style="margin:8px 0 0"><span>Vòng ${r.round} · Đã thuộc ${r.mastered}/${r.total}</span><span>Còn ${r.queue.length} · Sai ${r.wrong} lần</span></div>
+ <div class="q">${esc(it.q.q)}</div>`;
+ it.op.forEach((o,k)=>{let c='opt';if(ans){if(k===it.cor)c+=' ok';else if(k===it.sel)c+=' no'}
+  h+=`<button class="${c}" data-k="${k}" ${ans?'disabled':''}><span class="l">${L[k]}</span><span>${esc(o.t)}</span></button>`});
+ if(ans)h+=`<div class="exp"><b>${ok?ic('check')+' Chính xác!':ic('x')+' Chưa đúng — đáp án đúng là '+L[it.cor]+'. Câu này sẽ quay lại ở cuối lượt.'}</b>${it.q.exp?'<br>'+esc(it.q.exp):''}</div>`;
+ h+=`<div class="nav"><button class="btn sec" id="end">Kết thúc ôn tập</button><button class="btn" id="nx" ${ans?'':'disabled'}>${ok&&r.queue.length===1?'Hoàn thành vòng':'Tiếp'} ${ic('next')}</button></div></div>`;
+ $('#v-run').innerHTML=h;
+}
+function practiceClick(e){
+ const r=run,it=r.queue[0],o=e.target.closest('.opt');
+ if(o&&!o.disabled){it.sel=+o.dataset.k;
+  if(it.sel===it.cor){r.mastered++;if(!it.re&&r.round===1)r.firstOk++}else{r.wrong++;r.wrongQs.set(it.q.id,it.q)}
+  renderPractice();return}
+ const id=e.target.closest('button')?.id;
+ if(id==='nx'&&it.sel!==null)nextPractice();
+ else if(id==='end'&&confirm('Kết thúc ôn tập và xem kết quả?'))endPractice();
+}
+function nextPractice(){
+ const r=run,x=r.queue.shift();
+ if(x.sel!==x.cor)r.queue.push(mkItem(x.q,r.meta.so,true));
+ if(!r.queue.length){ /* hết vòng: đánh dấu hoàn thành, tự mở vòng mới cho đến khi bấm Kết thúc */
+  r.rounds++;if(r.meta.key)setProg(r.meta.key,r.meta.idx);
+  toast(`Hoàn thành vòng ${r.round}! Bắt đầu vòng ${r.round+1}`);
+  r.round++;r.mastered=0;r.queue=shuffle(r.meta.qs).map(q=>mkItem(q,r.meta.so));setupPractice();
+ }
+ renderPractice();
+}
+function endPractice(){
+ const r=run,m=r.meta,P=m.parts,w=[...r.wrongQs.values()],completed=r.rounds>0;r.done=true;
+ let h=`<div class="card score"><div class="mut">${P?`Phần ${m.idx+1}/${P.length}`:'Ôn tập'}</div><div style="font-size:26px;font-weight:700;margin:6px 0">${completed?'Hoàn thành '+r.rounds+' vòng!':'Đã kết thúc ôn tập'}</div>
+ <div class="stats"><div class="stat"><b>${r.rounds}</b>Vòng hoàn thành</div><div class="stat"><b>${r.firstOk}/${r.total}</b>Đúng ngay lần đầu</div><div class="stat"><b>${r.wrong}</b>Lần sai</div></div>
+ <div class="row" style="justify-content:center;margin-top:16px">`;
+ if(P&&m.idx<P.length-1)h+=`<button class="btn" id="a-next">Phần ${m.idx+2} ${ic('next')}</button>`;
+ h+=`<button class="btn ${P&&m.idx<P.length-1?'sec':''}" id="a-again">Ôn lại ${P?'phần này':'bộ này'}</button>`;
+ if(P&&m.idx>0)h+=`<button class="btn sec" id="a-prev">${ic('prev')} Phần ${m.idx}</button>`;
+ if(w.length)h+=`<button class="btn sec" id="a-wrong">Ôn riêng ${w.length} câu sai</button>`;
+ h+=`<button class="btn sec" id="a-pick">${P?'Chọn phần khác':'Về cài đặt'}</button></div></div>`;
+ if(w.length){h+=`<div class="card"><h3>Các câu đã từng sai</h3>`;
+  w.forEach((q,i)=>{h+=`<div style="padding:12px 0;border-top:1px solid var(--bd)"><b>${i+1}.</b> ${esc(q.q)}<div class="opt ok" style="margin:8px 0;cursor:default"><span class="l">${ic('check')}</span><span>${esc(q.o[q.ans])}</span></div>${q.exp?`<div class="exp">${esc(q.exp)}</div>`:''}</div>`});h+='</div>'}
+ const v=$('#v-run');v.innerHTML=h;scrollTo(0,0);
+ const on=(id,f)=>{const b=v.querySelector('#'+id);if(b)b.onclick=f};
+ on('a-next',()=>launchPart(P,m.idx+1,m.key,m.so));
+ on('a-prev',()=>launchPart(P,m.idx-1,m.key,m.so));
+ on('a-again',()=>P?launchPart(P,m.idx,m.key,m.so):startPractice(m.qs,m));
+ on('a-wrong',()=>startPractice(w,{so:m.so,qs:w}));
+ on('a-pick',()=>{run=null;setupPractice();show('practice')});
+ setupPractice();
+}
+
+/* ---------- THI: thiết lập có cài đặt thời gian ---------- */
+function setupExam(){
+ const el=$('#v-exam'),b=cur();
+ if(!b)return noBank(el,'Thi','timer');
+ const c=cnt(b),n0=Math.min(30,c.yes);let noLim=false;
+ el.innerHTML=`<div class="card"><h2>${ic('timer')} Phần thi</h2>
+ <p class="mut">${esc(b.name)} — chọn đáp án tự do, chỉ biết kết quả sau khi nộp bài.</p>
+ <h3 style="margin-top:14px">Chương</h3>${chapHTML(b,chapters(b))}
+ <label class="f" style="margin:12px 0;max-width:220px">Số câu hỏi<input type="number" id="n" min="1" value="${n0}"></label>
+ <h3>Thời gian làm bài</h3>
+ <div class="chips">${[15,30,45,60,90].map(m=>`<button class="chip" data-t="${m}">${m} phút</button>`).join('')}<button class="chip" data-t="0">Không giới hạn</button></div>
+ <label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-top:10px">Hoặc tự nhập<input type="number" id="t" min="1" value="${Math.max(5,Math.ceil(n0*0.75))}" style="width:90px"> phút</label>
+ <div style="margin:12px 0"><label class="chk"><input type="checkbox" id="so" checked> Xáo trộn thứ tự đáp án A-B-C-D</label>
+ <label class="chk"><input type="checkbox" id="dd" checked> Mỗi nhóm kiến thức tối đa 1 câu (tránh trùng ý)</label>
+ ${c.rev?`<label class="chk"><input type="checkbox" id="rv"> Gồm ${c.rev} câu cần xác nhận (REVIEW)</label>`:''}</div>
+ <button class="btn" id="go">Bắt đầu thi</button></div>`;
+ const tin=el.querySelector('#t');
+ el.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{
+  el.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));ch.classList.add('on');
+  noLim=ch.dataset.t==='0';tin.disabled=noLim;if(!noLim)tin.value=ch.dataset.t});
+ tin.oninput=()=>el.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+ el.querySelector('#go').onclick=()=>{
+  const sel=[...el.querySelectorAll('.ch:checked')].map(x=>x.value),rv=!!el.querySelector('#rv')?.checked;
+  const p=getPool(b,sel,rv);if(!p.length)return toast('Không có câu hỏi phù hợp');
+  startExam(p,{n:+el.querySelector('#n').value||p.length,min:noLim?0:Math.max(1,+tin.value||0),so:el.querySelector('#so').checked,dd:el.querySelector('#dd').checked});
  };
 }
-
-/* ---------- làm bài ---------- */
-function start(mode,p,o){
- if(mode==='exam'||o.ord==='s')p=shuffle(p);
+function startExam(p,o){
+ p=shuffle(p);
  if(o.dd){const seen=new Set();p=p.filter(q=>!seen.has(q.grp)&&seen.add(q.grp))}
  p=p.slice(0,Math.max(1,o.n));
- const items=p.map(q=>{let op=q.o.map((t,k)=>({t,k}));if(o.so)op=shuffle(op);
-  return {q,op,cor:op.findIndex(x=>x.k===q.ans),sel:null}});
- run={mode,items,i:0,done:false,limit:o.min*60,t0:Date.now()};
- stopTimer();if(mode==='exam'&&run.limit)tick=setInterval(timer,500);
- show('run');renderRun();
+ run={mode:'exam',items:p.map(q=>mkItem(q,o.so)),i:0,done:false,limit:o.min*60,t0:Date.now()};
+ stopTimer();if(run.limit)tick=setInterval(timer,500);
+ show('run');renderExam();
 }
 function stopTimer(){clearInterval(tick);tick=null}
-function timer(){const left=run.limit-Math.floor((Date.now()-run.t0)/1000);
+function timer(){if(!run||run.mode!=='exam'||run.done)return;
+ const left=run.limit-Math.floor((Date.now()-run.t0)/1000);
  const t=$('#tm');if(t){t.textContent=String(Math.floor(Math.max(left,0)/60)).padStart(2,'0')+':'+String(Math.max(left,0)%60).padStart(2,'0');t.classList.toggle('low',left<=60)}
- if(left<=0){toast('Hết giờ! Tự động nộp bài');finish()}}
-
-function renderRun(){
- const el=$('#v-run'),r=run,it=r.items[r.i],ex=r.mode==='exam',pr=!ex&&it.sel!==null;
- const done=r.items.filter(x=>x.sel!==null).length;
- let h=`<div class="card"><div class="qh"><span>Câu ${r.i+1}/${r.items.length} · ${esc(it.q.ch.replace(/_/g,' '))}</span>${ex&&r.limit?'<span class="timer" id="tm"></span>':`<span>${done} đã làm</span>`}</div>
- <div class="bar"><i style="width:${done/r.items.length*100}%"></i></div>
- <div class="q">${esc(it.q.q)}</div>`;
- it.op.forEach((o,k)=>{let c='opt';
-  if(pr){if(k===it.cor)c+=' ok';else if(k===it.sel)c+=' no'}else if(it.sel===k)c+=' sel';
-  h+=`<button class="${c}" data-k="${k}" ${pr?'disabled':''}><span class="l">${L[k]}</span><span>${esc(o.t)}</span></button>`});
- if(pr)h+=`<div class="exp"><b>${it.sel===it.cor?ic('check')+' Chính xác!':ic('x')+' Chưa đúng — đáp án đúng là '+L[it.cor]+'.'}</b>${it.q.exp?'<br>'+esc(it.q.exp):''}</div>`;
+ if(left<=0){toast('Hết giờ! Tự động nộp bài');finishExam()}}
+function renderExam(){
+ const r=run,it=r.items[r.i],done=r.items.filter(x=>x.sel!==null).length;
+ let h=`<div class="card"><div class="qh"><span>Câu ${r.i+1}/${r.items.length} · ${esc(it.q.ch.replace(/_/g,' '))}</span>${r.limit?`<span class="timer" id="tm"></span>`:`<span>${done} đã làm</span>`}</div>
+ <div class="bar"><i style="width:${done/r.items.length*100}%"></i></div><div class="q">${esc(it.q.q)}</div>`;
+ it.op.forEach((o,k)=>{h+=`<button class="opt ${it.sel===k?'sel':''}" data-k="${k}"><span class="l">${L[k]}</span><span>${esc(o.t)}</span></button>`});
  h+=`<div class="nav"><button class="btn sec" id="pv" ${r.i?'':'disabled'}>${ic('prev')} Trước</button>`;
- h+=r.i<r.items.length-1?`<button class="btn" id="nx">Tiếp ${ic('next')}</button>`:`<button class="btn" id="fin">${ex?'Nộp bài':'Xem kết quả'}</button>`;
- h+=`</div></div><div class="card"><h3>Danh sách câu</h3><div class="map">`;
- r.items.forEach((x,i)=>{let c=i===r.i?'cur':'';if(x.sel!==null)c+=ex?' an':(x.sel===x.cor?' ok':' no');h+=`<button class="${c}" data-j="${i}">${i+1}</button>`});
- h+=`</div>${ex?'<div class="row" style="margin-top:12px"><button class="btn dan" id="fin2">Nộp bài sớm</button></div>':''}</div>`;
- el.innerHTML=h;if(ex&&r.limit)timer();
+ h+=r.i<r.items.length-1?`<button class="btn" id="nx">Tiếp ${ic('next')}</button>`:`<button class="btn" id="fin">Nộp bài</button>`;
+ h+=`</div></div><div class="card"><h3>Danh sách câu</h3><div class="map">${qmap(r)}</div><div class="row" style="margin-top:12px"><button class="btn dan" id="fin2">Nộp bài sớm</button></div></div>`;
+ $('#v-run').innerHTML=h;if(r.limit)timer();
 }
-$('#v-run').onclick=e=>{
- if(!run||run.done)return;const r=run,it=r.items[r.i];
- const o=e.target.closest('.opt');
- if(o&&!o.disabled){if(r.mode==='practice'&&it.sel!==null)return;it.sel=+o.dataset.k;renderRun();return}
- const j=e.target.closest('[data-j]');if(j){r.i=+j.dataset.j;renderRun();return}
+function examClick(e){
+ const r=run,o=e.target.closest('.opt');
+ if(o){r.items[r.i].sel=+o.dataset.k;renderExam();return}
+ const j=e.target.closest('[data-j]');if(j){r.i=+j.dataset.j;renderExam();return}
  const id=e.target.closest('button')?.id;
- if(id==='nx'){r.i++;renderRun()}else if(id==='pv'){r.i--;renderRun()}
+ if(id==='nx'){r.i++;renderExam()}else if(id==='pv'){r.i--;renderExam()}
  else if(id==='fin'||id==='fin2'){const left=r.items.filter(x=>x.sel===null).length;
-  if(r.mode==='exam'&&left&&!confirm(`Còn ${left} câu chưa làm. Vẫn nộp bài?`))return;finish()}
-};
+  if(left&&!confirm(`Còn ${left} câu chưa làm. Vẫn nộp bài?`))return;finishExam()}
+}
+$('#v-run').onclick=e=>{if(!run||run.done)return;run.mode==='practice'?practiceClick(e):examClick(e)};
 document.addEventListener('keydown',e=>{
  if(curView!=='run'||!run||run.done||/INPUT|SELECT/.test(e.target.tagName))return;
- const it=run.items[run.i],k=L.indexOf(e.key.toUpperCase());
- if(e.key>='1'&&e.key<='4'||k>=0&&e.key.length===1){const n=k>=0?k:+e.key-1;
-  if(!(run.mode==='practice'&&it.sel!==null)){it.sel=n;renderRun()}}
- else if(e.key==='ArrowRight'&&run.i<run.items.length-1){run.i++;renderRun()}
- else if(e.key==='ArrowLeft'&&run.i>0){run.i--;renderRun()}
+ const r=run,K=e.key,k=L.indexOf(K.toUpperCase()),d=K>='1'&&K<='4'?+K-1:(K.length===1?k:-1);
+ if(r.mode==='practice'){const it=r.queue[0];
+  if(it.sel===null&&d>=0){it.sel=d;if(d===it.cor){r.mastered++;if(!it.re&&r.round===1)r.firstOk++}else{r.wrong++;r.wrongQs.set(it.q.id,it.q)}renderPractice()}
+  else if(it.sel!==null&&(K==='Enter'||K==='ArrowRight'||K===' ')){e.preventDefault();nextPractice()}
+ }else{
+  if(d>=0){r.items[r.i].sel=d;renderExam()}
+  else if(K==='ArrowRight'&&r.i<r.items.length-1){r.i++;renderExam()}
+  else if(K==='ArrowLeft'&&r.i>0){r.i--;renderExam()}}
 });
-
-function finish(){
+function finishExam(){
  stopTimer();run.done=true;const r=run,n=r.items.length;
  const ok=r.items.filter(x=>x.sel===x.cor).length,blank=r.items.filter(x=>x.sel===null).length;
- const sc=(ok/n*10).toFixed(2).replace(/\.?0+$/,'');
- const sec=Math.floor((Date.now()-r.t0)/1000);
- let h=`<div class="card score"><div class="mut">${r.mode==='exam'?'Kết quả bài thi':'Kết quả ôn tập'}</div><div class="n">${sc}/10</div>
+ const sc=(ok/n*10).toFixed(2).replace(/\.?0+$/,''),sec=Math.floor((Date.now()-r.t0)/1000);
+ let h=`<div class="card score"><div class="mut">Kết quả bài thi</div><div class="n">${sc}/10</div>
  <p><b>${ok}</b> đúng · <b>${n-ok-blank}</b> sai · <b>${blank}</b> bỏ trống · ${Math.floor(sec/60)} phút ${sec%60} giây</p>
- <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="again">Làm lại</button>
- ${ok<n?'<button class="btn sec" id="wrong">Ôn lại câu sai</button>':''}<button class="btn sec" id="home">Về trang chủ</button></div></div>`;
- h+=`<div class="card"><h3>Xem lại chi tiết</h3>`;
+ <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="again">Thi lại</button>
+ ${ok<n?'<button class="btn sec" id="wrong">Ôn các câu sai</button>':''}<button class="btn sec" id="home">Về trang chủ</button></div></div><div class="card"><h3>Xem lại chi tiết</h3>`;
  r.items.forEach((x,i)=>{const good=x.sel===x.cor;
   h+=`<div style="padding:12px 0;border-top:1px solid var(--bd)"><b style="color:var(${good?'--ok':'--no'})">${ic(good?'check':'x')} Câu ${i+1}.</b> ${esc(x.q.q)}`;
   x.op.forEach((o,k)=>{const c=k===x.cor?'ok':(k===x.sel?'no':'');h+=`<div class="opt ${c}" style="margin:6px 0;cursor:default"><span class="l">${L[k]}</span><span>${esc(o.t)}</span></div>`});
   if(x.sel===null)h+=`<div class="mut">Bạn chưa chọn đáp án.</div>`;
   if(x.q.exp)h+=`<div class="exp">${esc(x.q.exp)}</div>`;h+='</div>'});
  $('#v-run').innerHTML=h+'</div>';scrollTo(0,0);
- $('#again').onclick=()=>show(r.mode);
+ $('#again').onclick=()=>{run=null;show('exam')};
  $('#home').onclick=()=>{run=null;show('home')};
- const w=$('#wrong');if(w)w.onclick=()=>{const p=r.items.filter(x=>x.sel!==x.cor).map(x=>x.q);start('practice',p,{n:p.length,ord:'s',so:true})};
+ const w=$('#wrong');if(w)w.onclick=()=>{const p=r.items.filter(x=>x.sel!==x.cor).map(x=>x.q);startPractice(p,{so:true,qs:p})};
 }
 
 /* ---------- file mẫu & prompt cho AI ---------- */
-const TPL=`# NGAN HANG TRAC NGHIEM ABCD - TEN BO CAU HOI
-# Dinh dang: TSV (cac cot ngan cach bang dau TAB); moi dong la mot cau hoi; ma hoa UTF-8.
-# Cac dong bat dau bang dau # la ghi chu, khong tinh la cau hoi.
-# Truong du lieu: id, chapter, variant_group, variant_type, question, A, B, C, D, answer, explanation, source, status, quiz_eligible.
-# variant_group: cac cau cung nhom kien thuc; trong mot de thi chi lay toi da 1 cau/nhom.
-# quiz_eligible: YES = duoc dung; REVIEW = can xac nhan; NO = khong dua vao de.
-id\tchapter\tvariant_group\tvariant_type\tquestion\tA\tB\tC\tD\tanswer\texplanation\tsource\tstatus\tquiz_eligible
-Q001\tCH1_TEN_CHUONG\tNHOM_01\tMAIN\tNoi dung cau hoi thu nhat?\tDap an A\tDap an B\tDap an C\tDap an D\tA\tGiai thich ngan vi sao A dung.\tTAI_LIEU_1\tTU_NGUON\tYES
-Q002\tCH1_TEN_CHUONG\tNHOM_01\tALT\tCau hoi thu hai (cung nhom kien thuc voi Q001)?\tDap an A\tDap an B\tDap an C\tDap an D\tC\tGiai thich ngan vi sao C dung.\tTAI_LIEU_1\tTU_NGUON\tYES
-Q003\tCH2_TEN_CHUONG\tNHOM_02\tMAIN\tNoi dung cau hoi thu ba?\tDap an A\tDap an B\tDap an C\tDap an D\tD\tGiai thich ngan vi sao D dung.\tTAI_LIEU_2\tTU_NGUON\tYES
-`;
-const PROMPT=`Hãy tạo ngân hàng câu hỏi trắc nghiệm ABCD từ tài liệu tôi gửi, xuất ra đúng BỐ CỤC của file mẫu đính kèm (chỉ lấy bố cục, không lấy nội dung):
-- Định dạng TSV, mã hóa UTF-8, các cột ngăn cách bằng dấu TAB, mỗi dòng một câu hỏi.
-- Mở đầu bằng các dòng chú thích bắt đầu bằng dấu #, sau đó là dòng tiêu đề: id, chapter, variant_group, variant_type, question, A, B, C, D, answer, explanation, source, status, quiz_eligible.
-- id dạng Q001, Q002...; chapter dạng CH1_TEN, CH2_TEN...; câu cùng kiến thức dùng chung variant_group.
-- answer chỉ là một chữ A, B, C hoặc D; explanation giải thích ngắn gọn dựa trên tài liệu.
-- quiz_eligible: YES nếu chắc chắn, REVIEW nếu cần xác nhận, NO nếu loại.
-- Đáp án sai phải hợp lý, độ dài 4 đáp án tương đương, đáp án đúng phân bố đều A/B/C/D.
-- Không dùng ký tự TAB bên trong nội dung câu hỏi hay đáp án. Trả về trong một khối code để tôi lưu thành file .txt.`;
+const COLS=['id','chapter','variant_group','variant_type','question','A','B','C','D','answer','explanation','source','status','quiz_eligible'];
+const NOTE=[
+'# NGAN HANG TRAC NGHIEM ABCD - TEN BO CAU HOI',
+'# Dinh dang: TSV; moi dong la mot cau hoi; cac cot ngan cach bang dung mot ky tu TAB; ma hoa UTF-8.',
+'# So cau: 4; CH1_TEN_CHUONG_1 = Ten chuong 1; CH2_TEN_CHUONG_2 = Ten chuong 2.',
+'# Truong du lieu: '+COLS.join(', ')+'.',
+'# id: Q001, Q002... tang dan, khong trung. chapter: CH1_..., CH2_... (viet hoa, khong dau, dung dau gach duoi).',
+'# variant_group: cac cau cung nhom kien thuc dung chung mot ten nhom; trong mot de thi chi lay toi da 1 cau/nhom.',
+'# variant_type: MAIN = cau chinh; ALT = hoi lai cung kien thuc theo cach khac; SOURCE_ADD = bo sung tu nguon khac.',
+'# answer: chi mot chu A, B, C hoac D. explanation: 1-2 cau neu can cu tu tai lieu. source: ten tai lieu/muc, nhieu nguon ngan cach bang dau ;',
+'# status: TU_NGUON = co trong tai lieu; DOI_CHIEU = da doi chieu them nguon ngoai.',
+'# quiz_eligible: YES = duoc dung; REVIEW = can giao vien xac nhan; NO = khong dua vao de tinh diem.',
+'# Cac dong bat dau bang dau # la ghi chu. Noi dung cac dong mau ben duoi chi de minh hoa bo cuc.'];
+const ROWS=[
+['Q001','CH1_TEN_CHUONG_1','NHOM_KHAI_NIEM_A','MAIN','Nội dung câu hỏi thứ nhất?','Phương án A (đúng)','Phương án B','Phương án C','Phương án D','A','Giải thích ngắn gọn vì sao A đúng.','TAI_LIEU_1','TU_NGUON','YES'],
+['Q002','CH1_TEN_CHUONG_1','NHOM_KHAI_NIEM_A','ALT','Câu hỏi thứ hai, cùng kiến thức với Q001 nhưng hỏi theo cách khác?','Phương án A','Phương án B','Phương án C (đúng)','Phương án D','C','Giải thích ngắn gọn vì sao C đúng.','TAI_LIEU_1','TU_NGUON','YES'],
+['Q003','CH2_TEN_CHUONG_2','VG_Q003','MAIN','Câu hỏi thứ ba, thuộc chương khác?','Phương án A','Phương án B (đúng)','Phương án C','Phương án D','B','Giải thích ngắn gọn vì sao B đúng.','TAI_LIEU_2','TU_NGUON','YES'],
+['Q004','CH2_TEN_CHUONG_2','VG_Q004','SOURCE_ADD','Câu hỏi còn mơ hồ, cần giáo viên xác nhận?','Phương án A','Phương án B','Phương án C','Phương án D (đúng)','D','Nêu rõ điểm còn chưa chắc chắn để giáo viên kiểm tra.','TAI_LIEU_2;NGUON_NGOAI','DOI_CHIEU','REVIEW']];
+const TPL=NOTE.join('\n')+'\n'+[COLS,...ROWS].map(r=>r.join('\t')).join('\n')+'\n';
+function buildPrompt(name,n,lv){
+return `Bạn là chuyên gia soạn đề trắc nghiệm. Hãy đọc kỹ tài liệu tôi gửi và tạo ngân hàng câu hỏi trắc nghiệm ABCD.
+
+THÔNG TIN
+- Tên bộ câu hỏi: ${name||'[điền tên môn/bài]'}
+- Số câu: khoảng ${n||'[điền số câu]'}
+- Mức độ: ${lv}
+
+BỐ CỤC BẮT BUỘC (chỉ lấy BỐ CỤC từ file mẫu đính kèm, TUYỆT ĐỐI không lấy nội dung của file mẫu)
+1. Văn bản thuần UTF-8, mỗi dòng một câu hỏi, các cột ngăn cách bằng ĐÚNG MỘT ký tự TAB. Không dùng bảng Markdown, không bao ô bằng dấu ngoặc kép.
+2. Phần đầu là các dòng chú thích bắt đầu bằng "#" (tên bộ, định dạng, số câu, danh sách chương, mô tả các trường) theo đúng kiểu file mẫu.
+3. Tiếp theo là DÒNG TIÊU ĐỀ đúng 14 cột, đúng thứ tự và chính tả:
+${COLS.join('<TAB>')}
+4. Sau đó, mỗi câu hỏi một dòng, đúng 14 cột.
+
+QUY TẮC TỪNG CỘT
+- id: Q001, Q002... tăng dần, không trùng.
+- chapter: CH1_TEN, CH2_TEN... viết hoa, không dấu, dùng gạch dưới; chia theo chương/phần của tài liệu.
+- variant_group: tên nhóm kiến thức viết hoa không dấu. Các câu cùng một ý kiến thức dùng chung nhóm; câu độc lập thì đặt VG_Qxxx.
+- variant_type: MAIN (câu chính) | ALT (hỏi lại cùng kiến thức theo cách khác) | SOURCE_ADD (bổ sung từ nguồn khác).
+- question, A, B, C, D: nội dung đầy đủ, không chứa ký tự TAB hay xuống dòng; không ghi sẵn "A.", "B." ở đầu phương án.
+- answer: đúng một chữ A, B, C hoặc D.
+- explanation: 1-2 câu nêu căn cứ từ tài liệu.
+- source: tên tài liệu/mục/trang; nhiều nguồn ngăn cách bằng dấu ;
+- status: TU_NGUON (có trong tài liệu) | DOI_CHIEU (đã đối chiếu thêm nguồn ngoài).
+- quiz_eligible: YES (chắc chắn đúng, rõ ràng) | REVIEW (còn mơ hồ, cần giáo viên xác nhận) | NO (không dùng).
+
+CHẤT LƯỢNG CÂU HỎI
+- Chỉ dùng thông tin có trong tài liệu, không bịa. Nếu không chắc chắn: đặt REVIEW và nói rõ điểm chưa chắc trong explanation.
+- Mỗi câu chỉ có MỘT đáp án đúng. Ba phương án sai phải hợp lý, cùng chủ đề, độ dài và văn phong gần bằng đáp án đúng; không để đáp án đúng luôn dài nhất.
+- Tránh "tất cả các đáp án trên", "không đáp án nào đúng" và lạm dụng từ tuyệt đối (chỉ, luôn, không bao giờ) để làm lộ phương án sai.
+- Phân bố đáp án đúng A/B/C/D đều nhau (mỗi chữ khoảng 25%), không theo quy luật.
+- Phủ đều các chương, không lặp ý, đa dạng dạng câu (khái niệm, chức năng, nguyên tắc, so sánh, tình huống).
+
+TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; số câu đúng yêu cầu; không có TAB thừa trong nội dung; đáp án phân bố cân bằng.
+
+ĐẦU RA
+- Chỉ một khối code duy nhất chứa toàn bộ nội dung file, không giải thích phía trước.
+- Ngay dưới khối code, ghi một dòng thống kê: tổng số câu, số câu theo chương, số đáp án A/B/C/D.
+- Nếu quá dài, dừng ở cuối một dòng trọn vẹn và chờ tôi nhắn "tiếp tục" (khi tiếp tục, không lặp lại phần tiêu đề).
+- Nếu không thể xuất ký tự TAB, hãy dùng ký tự | để ngăn cách các cột (tôi vẫn nạp được).`;}
 function renderGuide(){
  const el=$('#v-guide');
- el.innerHTML=`<div class="card"><h2>${ic('file')} File mẫu cho AI</h2><p class="mut">Tải file mẫu, gửi cho AI cùng tài liệu mới để AI tạo file đúng bố cục, rồi nạp vào trang web này.</p>
- <div class="row" style="margin:14px 0"><button class="btn" id="dl">${ic('download')} Tải file mẫu (.txt)</button><button class="btn sec" id="cp">${ic('copy')} Chép câu lệnh cho AI</button></div>
- <h3>Cấu trúc file</h3><pre>${esc(TPL.replace(/\t/g,'  ⇥  ').split('\n').slice(0,8).join('\n'))}</pre>
- <h3 style="margin-top:14px">Câu lệnh gợi ý gửi AI</h3><pre>${esc(PROMPT)}</pre>
- <p class="mut" style="margin-top:12px">Cột bắt buộc: <b>question, A, B, C, D, answer</b>. Các cột còn lại tùy chọn (không có thì trang tự điền mặc định).</p></div>`;
+ el.innerHTML=`<div class="card"><h2>${ic('file')} File mẫu cho AI</h2>
+ <p class="mut">Cách làm: (1) tải file mẫu, (2) gửi file mẫu + tài liệu mới + câu lệnh bên dưới cho AI, (3) lưu kết quả thành file .txt rồi nạp ở mục Ngân hàng.</p>
+ <div class="row" style="margin:14px 0"><button class="btn" id="dl">${ic('download')} Tải file mẫu (.txt)</button></div>
+ <h3>Cấu trúc file mẫu</h3><pre>${esc(TPL.replace(/\t/g,'  ⇥  '))}</pre>
+ <p class="mut" style="margin-top:8px">Cột bắt buộc để nạp: <b>question, A, B, C, D, answer</b>. Các cột còn lại tùy chọn; không có thì trang tự điền mặc định. Dấu ⇥ là ký tự TAB.</p></div>
+ <div class="card"><h3>Câu lệnh gửi AI</h3>
+ <div class="grid2"><label class="f">Tên bộ câu hỏi<input id="pn" placeholder="Ví dụ: Tâm lý học đại cương" style="padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)"></label>
+ <label class="f">Số câu<input type="number" id="pc" min="5" value="100"></label></div>
+ <label class="f" style="margin:10px 0">Mức độ<select id="pl"><option>Hỗn hợp: nhận biết, thông hiểu, vận dụng</option><option>Dễ: nhận biết</option><option>Trung bình: thông hiểu</option><option>Khó: vận dụng, tình huống</option></select></label>
+ <pre id="pp"></pre><div class="row" style="margin-top:10px"><button class="btn" id="cp">${ic('copy')} Chép câu lệnh</button></div></div>`;
+ const up=()=>$('#pp').textContent=buildPrompt($('#pn').value.trim(),$('#pc').value,$('#pl').value);
+ ['pn','pc','pl'].forEach(i=>$('#'+i).oninput=up);up();
  $('#dl').onclick=()=>{const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\uFEFF'+TPL],{type:'text/plain;charset=utf-8'}));
   a.download='NGAN_HANG_TRAC_NGHIEM_MAU.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
- $('#cp').onclick=()=>navigator.clipboard.writeText(PROMPT).then(()=>toast('Đã chép câu lệnh'),()=>toast('Không chép được, hãy bôi đen và chép tay'));
+ $('#cp').onclick=()=>navigator.clipboard.writeText($('#pp').textContent).then(()=>toast('Đã chép câu lệnh'),()=>toast('Không chép được, hãy bôi đen và chép tay'));
 }
 
-function renderAll(){renderHome();setup('practice');setup('exam');renderGuide();if(curView!=='run')show(curView)}
+function renderAll(){renderHome();setupPractice();setupExam();renderGuide();if(curView!=='run')show(curView)}
 load();renderAll();show('home');
 </script>
 </body>
