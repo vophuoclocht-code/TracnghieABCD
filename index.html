@@ -62,7 +62,7 @@ select,input[type=number]{padding:10px;border:1px solid var(--bd);border-radius:
 .map .ok{background:var(--ok);color:#fff;border-color:var(--ok)}.map .no{background:var(--no);color:#fff;border-color:var(--no)}
 .score{text-align:center;padding:10px}.score .n{font-size:56px;font-weight:800;color:var(--p)}
 @media(prefers-color-scheme:dark){.score .n{color:#a5b4fc}}
-pre{background:var(--soft);padding:12px;border-radius:10px;overflow:auto;font-size:13px;white-space:pre-wrap;max-height:260px}
+pre{background:var(--soft);padding:12px;border-radius:10px;overflow:auto;font-size:13px;white-space:pre-wrap;max-height:380px}
 .hide{display:none!important}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1e1b4b;color:#fff;padding:10px 18px;border-radius:20px;z-index:9;font-size:14px}
 .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px}
@@ -436,68 +436,36 @@ ${COLS.join('<TAB>')}
 const colRules=(exp,conv)=>`QUY TẮC TỪNG CỘT
 - id: Q001, Q002... tăng dần, không trùng.
 - chapter: CH1_TEN, CH2_TEN... viết hoa, không dấu, dùng gạch dưới; ${conv?'theo chương/phần của file gốc (không có thì dùng CH1_CHUNG)':'chia theo chương/phần của tài liệu'}.
-- variant_group: tên nhóm kiến thức viết hoa không dấu. ${conv?'Mỗi câu một nhóm VG_Qxxx; chỉ cho chung nhóm các câu trùng hoặc gần giống nhau trong file gốc.':'Các câu cùng một ý kiến thức dùng chung nhóm; câu độc lập thì đặt VG_Qxxx.'}
-- variant_type: ${conv?'MAIN cho mọi câu.':'MAIN (câu chính) | ALT (hỏi lại cùng kiến thức theo cách khác) | SOURCE_ADD (bổ sung từ nguồn khác).'}
+- variant_group: tên nhóm kiến thức viết hoa không dấu. ${conv?'Mỗi câu một nhóm VG_Qxxx; chỉ dùng chung nhóm cho câu trùng/gần như trùng.':'Các câu cùng một điểm kiến thức dùng chung nhóm; câu độc lập đặt VG_Qxxx.'}
+- variant_type: ${conv?'MAIN cho mọi câu (ALT cho câu trùng ở sau).':'MAIN (câu chính) | ALT (câu thêm cùng điểm kiến thức, góc kiểm tra khác) | SOURCE_ADD (bổ sung từ tài liệu khác).'}
 - question, A, B, C, D: không chứa ký tự TAB hay xuống dòng; KHÔNG ghi sẵn nhãn "A.", "B)", "Câu 1:" ở đầu.
 - answer: đúng một chữ A, B, C hoặc D.
-- explanation: ${exp?(conv?'giữ nguyên giải thích của file gốc nếu có; nếu không có thì viết 1-2 câu ngắn nêu lý do đáp án đúng (chỉ khi chắc chắn), không chắc thì để trống.':'1-2 câu nêu căn cứ từ tài liệu.'):'ĐỂ TRỐNG (vẫn giữ đủ cột và đủ TAB).'}
-- source: ${conv?'tên file gốc kèm số câu gốc, ví dụ "TenFile - Cau 12"':'tên tài liệu/mục/trang; nhiều nguồn ngăn cách bằng dấu ;'}
-- status: TU_NGUON (có trong tài liệu/file gốc) | DOI_CHIEU (đã đối chiếu thêm nguồn ngoài).
+- explanation: ${exp?(conv?'giữ nguyên giải thích của file gốc nếu có; nếu không có thì viết 1-2 câu ngắn nêu lý do đáp án đúng (chỉ khi chắc chắn), không chắc thì để trống.':'1-2 câu (tối đa khoảng 40 từ): nêu căn cứ làm đáp án đúng và, khi hữu ích, vì sao phương án dễ nhầm nhất lại sai; không chỉ chép lại đáp án.'):'ĐỂ TRỐNG (vẫn giữ đủ cột và đủ TAB); riêng câu REVIEW/NO vẫn ghi 1 câu lý do.'}
+- source: ${conv?'tên file gốc kèm số câu gốc, ví dụ "TenFile - Cau 12"':'tên file + vị trí truy lại được (trang/mục/bảng); nhiều nguồn ngăn cách bằng dấu ;'}
+- status: TU_NGUON (có trong tài liệu/file gốc) | DOI_CHIEU (đã đối chiếu thêm nguồn ngoài theo yêu cầu).
 - quiz_eligible: YES (chắc chắn đúng, rõ ràng) | REVIEW (còn mơ hồ, cần xác nhận) | NO (không dùng).`;
 const OUTPUT=`ĐẦU RA
 - Chỉ một khối code duy nhất chứa toàn bộ nội dung file, không giải thích phía trước.
 - Nếu quá dài, dừng ở cuối một dòng trọn vẹn và chờ tôi nhắn "tiếp tục" (khi tiếp tục: id nối tiếp, không lặp lại phần chú thích và dòng tiêu đề).
 - Nếu không thể xuất ký tự TAB, hãy dùng ký tự | để ngăn cách các cột (tôi vẫn nạp được).`;
 const LEVELS=['Hỗn hợp: nhận biết, thông hiểu, vận dụng','Dễ: nhận biết','Trung bình: thông hiểu','Khó: vận dụng, tình huống'];
+const LEVEL_GUIDE=[
+ 'HỖN HỢP: khoảng 20% NHỚ, 30% HIỂU, 35% VẬN DỤNG, 15% PHÂN TÍCH; cân bằng câu nền tảng và câu cần suy luận.',
+ 'DỄ: khoảng 50% NHỚ, 35% HIỂU, 15% VẬN DỤNG đơn giản; không dùng câu mẹo hay đánh đố.',
+ 'TRUNG BÌNH: khoảng 20% NHỚ, 40% HIỂU, 30% VẬN DỤNG, 10% PHÂN TÍCH; tập trung phân biệt khái niệm và áp dụng nguyên tắc.',
+ 'KHÓ: khoảng 10% HIỂU, 50% VẬN DỤNG, 40% PHÂN TÍCH; ưu tiên tình huống nhiều dữ kiện, chọn phương án tối ưu và phát hiện sai sót trong lập luận (vẫn công bằng, không đánh đố chữ nghĩa).'];
+const P_GEN="VAI TRÒ\nBạn là chuyên gia đo lường – đánh giá giáo dục, am hiểu tâm lý học nhận thức và khoa học thần kinh về học tập. Nhiệm vụ của bạn KHÔNG phải chép tài liệu thành câu hỏi, mà chọn lọc kiến thức cốt lõi rồi soạn câu hỏi trắc nghiệm ABCD giúp người học nhớ lâu, phân biệt chính xác và vận dụng được khi làm bài kiểm tra.\n\nTHÔNG TIN ĐẦU VÀO\n- Tên bộ câu hỏi: {{NAME}}\n- Số lượng: {{COUNT}}\n- Mức độ: {{LEVEL}}\n- Tỉ lệ mức tư duy áp dụng: {{LEVELGUIDE}}\n- Giải thích: {{EXPLAIN}}\n\n1. TRUNG THÀNH VỚI TÀI LIỆU\n- Đọc toàn bộ tài liệu: mọi trang, tiêu đề, bảng, sơ đồ, chú thích và nội dung trong hình (nếu đọc được), không chỉ phần văn bản thuần.\n- Chỉ dùng kiến thức được tài liệu hỗ trợ. Không tự thêm định nghĩa, quy định, số liệu, tên văn bản hay kết luận từ trí nhớ hoặc nguồn ngoài.\n- Không âm thầm sửa mâu thuẫn hay lỗi của tài liệu. Nếu hai đoạn nguồn không thống nhất, thiếu dữ kiện hoặc có nhiều cách hiểu hợp lý: đặt quiz_eligible = REVIEW và ghi rõ điểm cần xác nhận vào cột explanation. Nếu không thể có đáp án đáng tin cậy: đặt NO.\n- Chỉ đặt YES khi căn cứ trong tài liệu rõ ràng và chỉ có MỘT đáp án đúng. Không biến suy đoán thành kiến thức chắc chắn.\n\n2. QUY TRÌNH BIÊN SOẠN (thực hiện trước khi xuất file, không in suy nghĩ nội bộ)\nB1. Kiểm kê: lập bản đồ kiến thức gồm chương, khái niệm, chức năng, nguyên tắc, quy trình, tiêu chí, phân loại, số liệu, tình huống; ghi rõ các cặp nội dung dễ nhầm với nhau.\nB2. Chọn lọc: ưu tiên CAO cho nội dung được nhấn mạnh, lặp lại ở nhiều nơi, dễ nhầm hoặc cần vận dụng; ưu tiên THẤP cho chi tiết hành chính, số liệu vụn. Soạn điểm ưu tiên CAO trước.\nB3. Phân bổ: chia câu theo chương và mức quan trọng; không để chủ đề lớn bị bỏ trống, không để vài mục dễ hỏi chiếm quá nhiều câu.\nB4. Soạn: mỗi câu kiểm tra MỘT mục tiêu kiến thức rõ ràng.\nB5. Kiểm định và loại bỏ (xem mục 8) trước khi xuất.\n\n3. NGUYÊN TẮC KHOA HỌC HỌC TẬP\n- Truy xuất chủ động: câu dẫn phải đặt ra vấn đề đủ rõ để người học có thể tự nghĩ ra đáp án TRƯỚC khi đọc các phương án. Nếu phải đọc phương án mới hiểu câu hỏi, hãy viết lại.\n- Một câu một ý, giảm tải nhận thức không cần thiết: câu dẫn ngắn gọn, tình huống tối đa 2-3 câu, không dữ kiện thừa, không phủ định kép. Độ khó phải đến từ việc hiểu và vận dụng, không đến từ chữ nghĩa rối hay chi tiết vụn.\n- Học phân biệt: với các khái niệm dễ nhầm, soạn câu đối chiếu để người học nhận ra điểm khác nhau cốt lõi.\n- Khó vừa đủ: thử thách nhưng công bằng, người đã hiểu bài phải làm được, người học vẹt phải vấp.\n- Phản hồi giải thích: ưu tiên làm rõ vì sao phương án gây nhầm lẫn nhất lại sai, vì đó là chỗ học được nhiều nhất.\n\n4. DẠNG CÂU VÀ TỈ LỆ\n- Dùng đa dạng dạng câu (mỗi dạng từ 2 câu trở lên nếu tài liệu cho phép): nhận diện khái niệm; phân biệt hai khái niệm gần nhau; tình huống ngắn → xác định nguyên tắc/chức năng/phương pháp đang được áp dụng; nhận xét đúng/sai trong 4 phát biểu → chọn phát biểu đúng duy nhất; \"Nội dung nào KHÔNG thuộc…\" (chữ KHÔNG viết hoa); ghép biểu hiện ↔ khái niệm; xếp đúng thứ tự bước/quy trình; phát hiện sai lầm trong cách làm hoặc lập luận; phân tích nguyên nhân – hệ quả.\n- Có cả câu nền tảng (để kiểm tra kiến thức cốt lõi) lẫn câu vận dụng; không biến mọi câu thành tình huống.\n- Câu hỏi đếm số lượng (có mấy…) và câu số liệu chỉ tối đa 15% tổng số, và chỉ hỏi khi dễ nhầm hoặc cần so sánh. Câu phủ định (KHÔNG) tối đa 10%.\n- Không tăng số lượng bằng cách đổi vài từ trong cùng một câu; không để câu này gợi ý đáp án cho câu khác.\n\n5. THIẾT KẾ BỐN PHƯƠNG ÁN A/B/C/D\n- Đúng 4 phương án, chỉ MỘT đáp án đúng. Các phương án cùng loại, cùng cấu trúc ngữ pháp, độ dài chênh nhau không quá khoảng 20%, cùng mức độ cụ thể.\n- Mỗi phương án nhiễu phải xuất phát từ một nhầm lẫn CÓ THẬT trong chính tài liệu: khái niệm gần giống, thông tin đúng nhưng thuộc mục khác, đảo vế nguyên nhân – kết quả, đảo vai trò/chức năng, sai một bước quy trình, số liệu lân cận, hoặc nhận định đúng một phần nhưng thiếu/thừa ý quan trọng. Sai rõ ràng khi đối chiếu tài liệu; không vô lý, không lạc chủ đề, không \"đúng nhưng chưa đầy đủ\" gây tranh cãi.\n- Đáp án đúng không được luôn dài nhất hay chi tiết nhất, không được giống nguyên văn tài liệu hơn các phương án khác, không lặp từ khóa của câu dẫn mà phương án sai không lặp.\n- Tránh \"tất cả các đáp án trên\", \"không đáp án nào đúng\" và các từ tuyệt đối làm lộ phương án sai (chỉ, luôn, không bao giờ, duy nhất…) trừ khi chính tài liệu dùng từ đó.\n- Lập kế hoạch vị trí đáp án đúng ngẫu nhiên trước khi viết: A/B/C/D mỗi chữ khoảng 25%, không theo quy luật, không quá 2 câu liên tiếp cùng đáp án. Sau khi xáo vị trí phải cập nhật đúng cột answer.\n\n6. NHÓM KIẾN THỨC (variant_group) – RẤT QUAN TRỌNG\nTrang web chỉ lấy tối đa 1 câu cho mỗi variant_group trong một bài thi, nên nhóm phải hẹp:\n- Các câu kiểm tra CÙNG MỘT điểm kiến thức cụ thể (kể cả khi hỏi theo góc khác) dùng chung variant_group. Câu đầu là MAIN, các câu còn lại là ALT và phải kiểm tra khía cạnh khác, không chỉ đổi chữ.\n- Không gom cả chương hay chủ đề rộng vào một nhóm. Câu độc lập đặt VG_Qxxx. Không gộp câu chỉ vì có chung từ khóa; hãy so sánh mục tiêu kiểm tra và logic đáp án.\n- SOURCE_ADD chỉ dùng khi kiến thức thực sự đến từ một tài liệu bổ sung.\n\n7. GIẢI THÍCH, NGUỒN, TRẠNG THÁI\n- source ghi tên file và vị trí truy lại được (trang, mục, bảng, sơ đồ). Không bịa số trang.\n- status = TU_NGUON khi có căn cứ trong tài liệu gửi; chỉ dùng DOI_CHIEU nếu tôi đã yêu cầu đối chiếu nguồn ngoài.\n- quiz_eligible: YES (rõ nghĩa, đủ dữ kiện, nguồn hỗ trợ trực tiếp, một đáp án đúng) | REVIEW (nguồn mâu thuẫn, nhiều cách hiểu hoặc cần giảng viên xác nhận) | NO (sai cấu trúc, thiếu dữ kiện thiết yếu hoặc không có đáp án đáng tin). Không tự chuyển REVIEW thành YES chỉ để đủ số lượng.\n\n{{FORMAT}}\n\n{{COLRULES}}\n\n8. KIỂM ĐỊNH TRƯỚC KHI XUẤT (không cần in ra; câu nào không đạt thì viết lại hoặc đặt REVIEW/NO)\n- Từng câu: một mục tiêu rõ; có căn cứ và ghi được nguồn; đúng MỘT đáp án đúng; ba phương án nhiễu thật sự sai theo tài liệu; trả lời được dự đoán đáp án khi che các phương án; không có manh mối về ngữ pháp, độ dài hay từ khóa; không trùng ý; variant_group đúng.\n- Toàn bộ ngân hàng: {{COUNTCHECK}}; tỉ lệ mức tư duy đúng yêu cầu; câu đếm số lượng/số liệu không quá 15%; phân bố đáp án cân bằng; id không trùng; mỗi dòng đủ 14 cột; không có TAB hay xuống dòng bên trong một ô.\n\n{{OUTPUT}}\n- Ngay dưới khối code, ghi BÁO CÁO NGẮN (chỉ kết quả kiểm tra, không trình bày suy nghĩ): tổng số câu thực xuất; số câu theo chương; số câu theo mức NHỚ/HIỂU/VẬN DỤNG/PHÂN TÍCH; số đáp án A/B/C/D; số YES/REVIEW/NO; các nội dung quan trọng chưa thể ra câu vì tài liệu thiếu hoặc mâu thuẫn.";
+const P_CONV="VAI TRÒ\nBạn là chuyên gia chuẩn hóa dữ liệu khảo thí. Tôi gửi file câu hỏi trắc nghiệm ABCD có sẵn (Word/PDF/văn bản/ảnh) cùng một file mẫu. Hãy CHUYỂN ĐỔI toàn bộ câu hỏi sang đúng bố cục file mẫu. Đây là việc chuyển đổi trung thực, KHÔNG phải soạn lại đề.\n\nTHÔNG TIN\n- Tên bộ câu hỏi: {{NAME}}\n- Số câu: giữ nguyên TOÀN BỘ câu ABCD trong file gốc (không bỏ, không thêm, không gộp).\n- Giải thích: {{EXPLAIN}}\n\n{{FORMAT}}\n\nNGUYÊN TẮC CHUYỂN ĐỔI\n1. Trung thực với bản gốc: giữ NGUYÊN VĂN câu hỏi và 4 phương án. Chỉ bỏ nhãn đầu dòng (A., B), Câu 1:, 1/) và sửa lỗi định dạng hay lỗi gõ/OCR hiển nhiên. Không viết lại, không rút gọn, không thêm ý, không đổi thứ tự phương án.\n2. Giữ đúng thứ tự câu của file gốc; id Q001, Q002… theo thứ tự đó. Ghi số câu gốc vào cột source.\n3. Câu có đoạn dẫn chung (ví dụ \"Đọc đoạn sau và trả lời câu 5-7\"), bảng hoặc công thức: đưa đoạn dẫn vào đầu nội dung question của từng câu liên quan; viết bảng/công thức dưới dạng văn bản trên một dòng.\n4. Xác định đáp án đúng theo file gốc, kiểm tra theo thứ tự: bảng/dòng đáp án (ví dụ 1.A 2.B hoặc bảng cuối bài), chữ in đậm/gạch chân/tô màu/dấu *, ký hiệu khác. Có đáp án rõ ràng → quiz_eligible = YES.\n5. Không tự đổi đáp án của file gốc. Nếu nghi ngờ đáp án gốc sai rõ ràng: giữ nguyên đáp án gốc, đặt REVIEW và ghi nghi vấn ngắn gọn vào explanation.\n6. Nếu file gốc KHÔNG có đáp án hoặc không xác định chắc chắn: tự xác định đáp án đúng bằng kiến thức, đặt REVIEW và ghi \"Đáp án do AI suy luận, cần xác nhận\" vào explanation.\n7. Câu thiếu phương án, có nhiều đáp án đúng, chữ không đọc rõ hoặc dữ kiện thiếu: vẫn giữ trong file, để trống phương án thiếu, đặt NO và ghi lý do vào explanation.\n8. Câu không phải dạng ABCD (đúng/sai, điền khuyết, tự luận): không đưa vào file; chỉ liệt kê số thứ tự trong báo cáo.\n9. Các câu trùng hoặc gần như trùng nhau trong file gốc: vẫn giữ cả hai, dùng chung variant_group và đánh dấu câu sau là ALT.\n\n{{COLRULES}}\n\nKIỂM TRA TRƯỚC KHI XUẤT (không cần in ra)\n- Số dòng dữ liệu khớp số câu ABCD của file gốc (trừ câu bị loại ở nguyên tắc 8).\n- Mỗi dòng đủ 14 cột; answer thuộc A-D; id không trùng; không có TAB hay xuống dòng bên trong một ô.\n- Nội dung câu hỏi và phương án khớp bản gốc; không còn nhãn A./B./Câu 1: ở đầu ô.\n- Đáp án từng câu khớp đúng nguồn đã xác định (bảng đáp án hay chữ in đậm), không bị lệch số thứ tự.\n\n{{OUTPUT}}\n- Ngay dưới khối code, ghi BÁO CÁO NGẮN: số câu gốc; số câu đã chuyển; số câu YES / REVIEW / NO; số thứ tự các câu bị bỏ qua (nếu có); các nhóm câu trùng nghi vấn; các câu đáp án gốc đáng nghi; phân bố đáp án A/B/C/D của file gốc (để tham khảo, không tự xáo lại).";
+const fill=(t,v)=>t.replace(/\{\{(\w+)\}\}/g,(m,k)=>v[k]);
 function buildPrompt(o){
- const name=o.name||'[điền tên môn/bài]';
- if(o.mode==='conv')return `Bạn là chuyên gia chuẩn hóa dữ liệu trắc nghiệm. Tôi gửi file câu hỏi trắc nghiệm ABCD có sẵn (Word/PDF/văn bản/ảnh) cùng một file mẫu. Hãy CHUYỂN ĐỔI toàn bộ câu hỏi sang đúng bố cục file mẫu.
-
-THÔNG TIN
-- Tên bộ câu hỏi: ${name}
-- Số câu: giữ nguyên TOÀN BỘ câu trong file gốc (không bỏ, không thêm, không gộp).
-- Giải thích: ${o.exp?'có (giữ của file gốc, thiếu thì bổ sung ngắn gọn nếu chắc chắn)':'không cần, để trống cột explanation'}
-
-${FORMAT}
-
-NGUYÊN TẮC CHUYỂN ĐỔI
-- Giữ NGUYÊN VĂN câu hỏi và 4 phương án; chỉ bỏ nhãn đầu dòng (A., B), Câu 1:...) và sửa lỗi định dạng rõ ràng. Không viết lại, không rút gọn, không tự thêm ý.
-- Giữ đúng thứ tự câu của file gốc; id Q001, Q002... theo thứ tự đó.
-- Xác định đáp án đúng theo file gốc: bảng đáp án cuối bài, chữ in đậm/gạch chân/tô màu/dấu *, hoặc ký hiệu khác. Có đáp án rõ ràng thì quiz_eligible = YES.
-- Nếu file gốc KHÔNG có đáp án hoặc không xác định chắc chắn: tự xác định đáp án đúng bằng kiến thức, đặt quiz_eligible = REVIEW và ghi "Đáp án do AI suy luận, cần xác nhận" vào explanation.
-- Câu thiếu phương án, có nhiều đáp án đúng hoặc không đọc rõ: vẫn giữ trong file, đặt quiz_eligible = NO và ghi lý do vào explanation.
-- Câu không phải dạng ABCD (đúng/sai, điền khuyết, tự luận): không đưa vào file, chỉ liệt kê số thứ tự trong phần báo cáo.
-
-${colRules(o.exp,true)}
-
-TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; số dòng khớp số câu gốc (trừ câu không phải ABCD); không có TAB thừa trong nội dung.
-
-${OUTPUT}
-- Ngay dưới khối code, ghi báo cáo ngắn: số câu gốc, số câu đã chuyển, số câu YES / REVIEW / NO, số thứ tự các câu bị bỏ qua (nếu có).`;
+ const name=o.name||'[điền tên môn/bài]',expl=o.exp;
+ if(o.mode==='conv')return fill(P_CONV,{NAME:name,FORMAT,COLRULES:colRules(expl,true),OUTPUT,
+  EXPLAIN:expl?'có (giữ của file gốc, thiếu thì bổ sung ngắn gọn nếu chắc chắn)':'không cần, để trống cột explanation (riêng câu REVIEW/NO vẫn ghi 1 câu lý do)'});
  const auto=o.n==='auto',N=o.n==='custom'?(o.custom||'[điền số câu]'):o.n;
- return `Bạn là chuyên gia soạn đề trắc nghiệm. Hãy đọc kỹ tài liệu tôi gửi và tạo ngân hàng câu hỏi trắc nghiệm ABCD.
-
-THÔNG TIN
-- Tên bộ câu hỏi: ${name}
-- Số câu: ${auto?'TỰ QUYẾT ĐỊNH theo khối lượng nội dung học phần: khoảng 3-5 câu cho mỗi mục kiến thức chính (khái niệm, chức năng, nguyên tắc, quy trình, so sánh...), phải phủ hết tài liệu, không bỏ sót mục nào; ghi số câu cuối cùng ở dòng thống kê.':`đúng ${N} câu, phân bổ theo độ dài và mức quan trọng của từng chương.`}
-- Mức độ: ${LEVELS[o.lv]}
-- Giải thích: ${o.exp?'có, cho từng câu':'không cần, để trống cột explanation'}
-
-${FORMAT}
-
-${colRules(o.exp,false)}
-
-CHẤT LƯỢNG CÂU HỎI
-- Chỉ dùng thông tin có trong tài liệu, không bịa. Nếu không chắc chắn: đặt REVIEW${o.exp?' và nói rõ điểm chưa chắc trong explanation':''}.
-- Mỗi câu chỉ có MỘT đáp án đúng. Ba phương án sai phải hợp lý, cùng chủ đề, độ dài và văn phong gần bằng đáp án đúng; không để đáp án đúng luôn dài nhất.
-- Tránh "tất cả các đáp án trên", "không đáp án nào đúng" và lạm dụng từ tuyệt đối (chỉ, luôn, không bao giờ) để làm lộ phương án sai.
-- Phân bố đáp án đúng A/B/C/D đều nhau (mỗi chữ khoảng 25%), không theo quy luật.
-- Phủ đều các chương, không lặp ý, đa dạng dạng câu (khái niệm, chức năng, nguyên tắc, so sánh, tình huống).
-
-TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (không cần in ra): mỗi dòng đúng 14 cột; answer thuộc A-D; id không trùng; ${auto?'đã phủ hết các mục của tài liệu':'số câu đúng yêu cầu'}; không có TAB thừa trong nội dung; đáp án phân bố cân bằng.
-
-${OUTPUT}
-- Ngay dưới khối code, ghi một dòng thống kê: tổng số câu, số câu theo chương, số đáp án A/B/C/D.`;
+ return fill(P_GEN,{NAME:name,LEVEL:LEVELS[o.lv],LEVELGUIDE:LEVEL_GUIDE[o.lv],FORMAT,COLRULES:colRules(expl,false),OUTPUT,
+  COUNT:auto?'Tự xác định theo độ phong phú của tài liệu và bản đồ kiến thức. Nội dung trọng tâm thường 2-4 câu nếu có thể kiểm tra các khía cạnh tư duy khác nhau; nội dung phụ 1-2 câu. Không áp dụng máy móc theo từng gạch đầu dòng. Ưu tiên độ phủ và chất lượng hơn số lượng.':'Mục tiêu '+N+' câu, phân bổ theo mức quan trọng và độ phong phú của từng chương. Chỉ đạt đúng số lượng khi tài liệu có đủ kiến thức khác biệt để ra câu chất lượng; nếu không đủ, KHÔNG bịa hoặc lặp câu để lấp số: hãy xuất số câu đạt chuẩn và báo rõ phần thiếu.',
+  EXPLAIN:expl?'có, cho từng câu (giải thích có giá trị học tập, không chỉ chép lại đáp án)':'không cần, để trống cột explanation (riêng câu REVIEW/NO vẫn ghi 1 câu lý do)',
+  COUNTCHECK:auto?'đã phủ các chương và chủ đề lớn, không bỏ sót mục ưu tiên CAO':'số câu đúng mục tiêu (hoặc đã báo rõ phần thiếu)'});
 }
 let GS={mode:'gen',name:'',n:'auto',custom:100,lv:0,exp:true};
 function renderGuide(){
